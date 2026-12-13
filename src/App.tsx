@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import roomImage from "./assets/student-room.png";
+import ProductApp from "./ProductApp";
 
 type IconName =
   | "arrow"
@@ -48,8 +49,9 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
 
 const listings = [
   {
-    name: "Sunny shared room in Shatby",
-    location: "Shatby · 7 min to Engineering",
+    id: "flex-01",
+    name: "Shatby Twin Room",
+    location: "Shatby · 0.8 km to FCDS",
     price: "180",
     unit: "night",
     type: "Flex stay",
@@ -57,17 +59,19 @@ const listings = [
     crop: "center",
   },
   {
-    name: "Quiet study room near campus",
-    location: "Azarita · 9 min to Medicine",
-    price: "2,800",
+    id: "res-02",
+    name: "Shatby Private Room",
+    location: "Shatby · 0.6 km to FCDS",
+    price: "2,400",
     unit: "month",
     type: "Residence",
     detail: "1 student · Private room",
     crop: "left",
   },
   {
-    name: "Bright twin room by the tram",
-    location: "Sporting · 12 min to Arts",
+    id: "flex-02",
+    name: "Ibrahimia Twin Room",
+    location: "Ibrahimia · 0.5 km to FCDS",
     price: "220",
     unit: "night",
     type: "Flex stay",
@@ -77,6 +81,7 @@ const listings = [
 ];
 
 function App() {
+  const [path, setPath] = useState(window.location.pathname);
   const [dark, setDark] = useState(false);
   const [stayType, setStayType] = useState<"Flex stay" | "Residence">("Flex stay");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -93,6 +98,40 @@ function App() {
     localStorage.setItem("student-housing-theme", dark ? "dark" : "light");
   }, [dark]);
 
+  useEffect(() => {
+    const handleBack = () => setPath(window.location.pathname);
+    window.addEventListener("popstate", handleBack);
+    return () => window.removeEventListener("popstate", handleBack);
+  }, []);
+
+  const navigate = (target: string) => {
+    window.history.pushState({}, "", target);
+    setPath(window.location.pathname);
+    if (target.includes("#")) {
+      requestAnimationFrame(() => document.querySelector(target.slice(target.indexOf("#")))?.scrollIntoView());
+    }
+  };
+
+  const startExplore = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+    category: "Flex" | "Residence" = stayType === "Flex stay" ? "Flex" : "Residence",
+  ) => {
+    event.preventDefault();
+    localStorage.setItem(
+      "shp-filters",
+      JSON.stringify({
+        category,
+        policy: "",
+        capacity: 1,
+        budget: category === "Flex" ? 500 : 5500,
+        distance: 5,
+        amenity: "",
+        sort: "distance",
+      }),
+    );
+    navigate("/explore");
+  };
+
   const visibleListings = useMemo(
     () => listings.filter((item) => item.type === stayType),
     [stayType],
@@ -106,6 +145,10 @@ function App() {
     );
   };
 
+  if (path !== "/") {
+    return <ProductApp path={path} navigate={navigate} dark={dark} setDark={setDark} />;
+  }
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-[var(--color-background)] text-[var(--color-text)] transition-colors duration-200">
       <header className="relative z-50 border-b border-[var(--color-border)] bg-[var(--color-background)]/95 backdrop-blur">
@@ -118,7 +161,7 @@ function App() {
           </a>
 
           <nav className="hidden items-center gap-8 text-sm font-semibold lg:flex" aria-label="Main navigation">
-            <a className="nav-link active" href="#stays">Explore housing</a>
+            <a className="nav-link active" href="/explore" onClick={startExplore}>Explore housing</a>
             <a className="nav-link" href="#how-it-works">How it works</a>
             <a className="nav-link" href="#about">About</a>
             <a className="nav-link" href="#help">Help</a>
@@ -138,7 +181,7 @@ function App() {
         </div>
         {menuOpen && (
           <nav className="mobile-menu lg:hidden" aria-label="Mobile navigation">
-            <a href="#stays" onClick={() => setMenuOpen(false)}>Explore housing</a>
+              <a href="/explore" onClick={(event) => { setMenuOpen(false); startExplore(event); }}>Explore housing</a>
             <a href="#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
             <a href="#about" onClick={() => setMenuOpen(false)}>About</a>
             <a href="#help" onClick={() => setMenuOpen(false)}>Help</a>
@@ -186,7 +229,7 @@ function App() {
                   <span>Students</span>
                   <div><Icon name="people" size={18} /> 1 student</div>
                 </label>
-                <a href="#stays" className="primary-button h-14 justify-center md:w-14" aria-label="Search stays">
+                <a href="/explore" onClick={startExplore} className="primary-button h-14 justify-center md:w-14" aria-label="Search stays">
                   <Icon name="search" />
                   <span className="md:hidden">Find your stay</span>
                 </a>
@@ -217,7 +260,7 @@ function App() {
                 <p className="eyebrow">For a few nights</p>
                 <h2>Flex stays</h2>
                 <p>For busy days, late nights, project weeks, and those early lectures you cannot miss.</p>
-                <a href="#stays">Explore flex stays <Icon name="arrow" size={18} /></a>
+                <a href="/explore" onClick={(event) => startExplore(event, "Flex")}>Explore flex stays <Icon name="arrow" size={18} /></a>
               </div>
             </article>
             <article className="service-panel stone">
@@ -226,7 +269,7 @@ function App() {
                 <p className="eyebrow">For the longer term</p>
                 <h2>Residence</h2>
                 <p>A stable, affordable place to call home for a semester or the full academic year.</p>
-                <a href="#stays">Explore residences <Icon name="arrow" size={18} /></a>
+                <a href="/explore" onClick={(event) => startExplore(event, "Residence")}>Explore residences <Icon name="arrow" size={18} /></a>
               </div>
             </article>
           </div>
@@ -270,7 +313,7 @@ function App() {
                       <p className="font-heading text-2xl font-bold">EGP {listing.price} <span className="font-body text-sm font-normal text-[var(--color-text-secondary)]">/ {listing.unit}</span></p>
                       <p className="mt-1 flex items-center gap-1.5 text-xs text-[var(--color-text-secondary)]"><Icon name="people" size={14} /> {listing.detail}</p>
                     </div>
-                    <button className="card-arrow" aria-label={`View ${listing.name}`}><Icon name="chevron" /></button>
+                    <button className="card-arrow" onClick={() => navigate(`/property/${listing.id}`)} aria-label={`View ${listing.name}`}><Icon name="chevron" /></button>
                   </div>
                 </div>
               </article>
@@ -278,7 +321,7 @@ function App() {
           </div>
 
           <div className="mt-10 text-center">
-            <button className="outline-button">Explore all housing <Icon name="arrow" size={18} /></button>
+            <a className="outline-button" href="/explore" onClick={startExplore}>Explore all housing <Icon name="arrow" size={18} /></a>
           </div>
         </section>
 
@@ -288,7 +331,7 @@ function App() {
               <p className="eyebrow !text-[#91B1DD]">Built around student life</p>
               <h2 className="mt-4 max-w-[650px] font-heading text-4xl font-bold leading-tight tracking-[-.04em] md:text-5xl">A clearer way to find your next room.</h2>
               <p className="mt-5 max-w-[560px] text-lg leading-relaxed text-[#C7D1DC]">No luxury promises or confusing fees. Just practical spaces, clear policies, and the information you need to make a confident choice.</p>
-              <a href="#stays" className="primary-button mt-8 inline-flex">Find your stay <Icon name="arrow" size={18} /></a>
+              <a href="/explore" onClick={startExplore} className="primary-button mt-8 inline-flex">Find your stay <Icon name="arrow" size={18} /></a>
             </div>
             <div className="relative hidden min-h-[420px] overflow-hidden lg:block">
               <div className="arch-grid" aria-hidden="true"><span /><span /><span /></div>
