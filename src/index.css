@@ -1452,3 +1452,23 @@
     right: 8px;
   }
 }
+
+@layer components {
+  /* Homepage faculty control: keeps the existing search-field appearance. */
+  .faculty-select {
+    min-width: 0;
+    flex: 1;
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font: inherit;
+    text-overflow: ellipsis;
+    cursor: pointer;
+  }
+
+  .faculty-select option {
+    color: #182c43;
+  }
+}

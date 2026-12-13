@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import hero480 from "./assets/hero/hero-480.webp";
 import hero800 from "./assets/hero/hero-800.webp";
 import hero1200 from "./assets/hero/hero-1200.webp";
+import { distanceKm, faculties, formatKm, getFaculty, useSelectedFaculty } from "./faculties";
 import { getProperty, imgProps } from "./housingData";
 import ProductApp from "./ProductApp";
 
@@ -54,7 +55,6 @@ const listings = [
   {
     id: "flex-01",
     name: "Shatby Twin Room",
-    location: "Shatby · 0.8 km to FCDS",
     price: "180",
     unit: "night",
     type: "Flex stay",
@@ -63,7 +63,6 @@ const listings = [
   {
     id: "res-02",
     name: "Shatby Private Room",
-    location: "Shatby · 0.6 km to FCDS",
     price: "2,400",
     unit: "month",
     type: "Residence",
@@ -72,7 +71,6 @@ const listings = [
   {
     id: "flex-02",
     name: "Ibrahimia Twin Room",
-    location: "Ibrahimia · 0.5 km to FCDS",
     price: "220",
     unit: "night",
     type: "Flex stay",
@@ -82,6 +80,8 @@ const listings = [
 
 function App() {
   const [path, setPath] = useState(window.location.pathname);
+  const [facultyId, setFacultyId] = useSelectedFaculty();
+  const faculty = getFaculty(facultyId);
   const [dark, setDark] = useState(false);
   const [stayType, setStayType] = useState<"Flex stay" | "Residence">("Flex stay");
   const [menuOpen, setMenuOpen] = useState(false);
@@ -118,13 +118,13 @@ function App() {
   ) => {
     event.preventDefault();
     localStorage.setItem(
-      "shp-filters",
+      "shp-filters-v2",
       JSON.stringify({
         category,
         policy: "",
         capacity: 1,
         budget: category === "Flex" ? 500 : 5500,
-        distance: 5,
+        distance: 10,
         amenity: "",
         sort: "distance",
       }),
@@ -146,7 +146,7 @@ function App() {
   };
 
   if (path !== "/") {
-    return <ProductApp path={path} navigate={navigate} dark={dark} setDark={setDark} />;
+    return <ProductApp path={path} navigate={navigate} dark={dark} setDark={setDark} facultyId={facultyId} setFacultyId={setFacultyId} />;
   }
 
   return (
@@ -219,7 +219,7 @@ function App() {
               <div className="grid items-end gap-1 p-2 md:grid-cols-[1.2fr_1fr_1fr_auto]">
                 <label className="search-field">
                   <span>Near your faculty</span>
-                  <div><Icon name="map" size={18} /> Alexandria University</div>
+                  <div><Icon name="map" size={18} /><select className="faculty-select" value={faculty.id} onChange={(event) => setFacultyId(event.target.value)} aria-label="Select your faculty">{faculties.map((item) => <option key={item.id} value={item.id}>{item.short === "FCDS" ? "FCDS" : item.name.replace("Faculty of ", "")}</option>)}</select></div>
                 </label>
                 <label className="search-field">
                   <span>{stayType === "Flex stay" ? "Check in" : "Move in"}</span>
@@ -306,7 +306,7 @@ function App() {
                   </button>
                 </div>
                 <div className="p-5">
-                  <p className="mb-2 flex items-center gap-1.5 text-sm text-[var(--color-text-secondary)]"><Icon name="map" size={16} /> {listing.location}</p>
+                  <p className="mb-2 flex items-center gap-1.5 text-sm text-[var(--color-text-secondary)]"><Icon name="map" size={16} /> {getProperty(listing.id)!.area} · ≈ {formatKm(distanceKm(getProperty(listing.id)!, faculty))} to {faculty.short}</p>
                   <h3 className="font-heading text-xl font-semibold">{listing.name}</h3>
                   <div className="mt-4 flex items-center justify-between border-t border-[var(--color-border)] pt-4">
                     <div>

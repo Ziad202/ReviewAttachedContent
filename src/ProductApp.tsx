@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { distanceKm, faculties, formatKm, getFaculty, type Faculty } from "./faculties";
 import {
   calculateStay,
   formatEgp,
@@ -30,6 +31,8 @@ type ProductAppProps = {
   navigate: Navigate;
   dark: boolean;
   setDark: (value: boolean) => void;
+  facultyId: string;
+  setFacultyId: (id: string) => void;
 };
 
 type Filters = {
@@ -47,7 +50,7 @@ const defaultFilters: Filters = {
   policy: "",
   capacity: 1,
   budget: 500,
-  distance: 5,
+  distance: 10,
   amenity: "",
   sort: "distance",
 };
@@ -165,6 +168,7 @@ function Status({ property }: { property: Property }) {
 
 function PropertyCard({
   property,
+  faculty,
   navigate,
   selected,
   favorite,
@@ -172,6 +176,7 @@ function PropertyCard({
   onFavorite,
 }: {
   property: Property;
+  faculty: Faculty;
   navigate: Navigate;
   selected: boolean;
   favorite: boolean;
@@ -186,7 +191,7 @@ function PropertyCard({
         <button className={`favorite ${favorite ? "saved" : ""}`} onClick={onFavorite} aria-pressed={favorite} aria-label={`${favorite ? "Remove" : "Save"} ${property.name}`}><PIcon name="heart" size={18} /></button>
       </div>
       <div className="p-5">
-        <div className="mb-2 flex items-start justify-between gap-3"><Status property={property} /><span className="text-xs text-[var(--color-text-secondary)]">{property.distance} km to FCDS</span></div>
+        <div className="mb-2 flex items-start justify-between gap-3"><Status property={property} /><span className="text-xs text-[var(--color-text-secondary)]">≈ {formatKm(distanceKm(property, faculty))} to {faculty.short}</span></div>
         <h2 className="font-heading text-xl font-semibold">{property.name}</h2>
         <p className="mt-1 flex items-center gap-1 text-sm text-[var(--color-text-secondary)]"><PIcon name="map" size={15} />{property.area}, Alexandria</p>
         <div className="mt-4 flex flex-wrap gap-2">
@@ -210,23 +215,27 @@ function FiltersPanel({
   filters,
   setFilters,
   reset,
+  faculty,
+  setFacultyId,
 }: {
   filters: Filters;
   setFilters: (filters: Filters) => void;
   reset: () => void;
+  faculty: Faculty;
+  setFacultyId: (id: string) => void;
 }) {
   const budgetMax = filters.category === "Flex" ? 500 : 5500;
   return (
     <div className="filter-panel">
       <div className="mb-5 flex items-center justify-between"><h2 className="font-heading text-xl font-bold">Filters</h2><button className="text-button" onClick={reset}>Reset all</button></div>
       <label className="field-label">University<select value="Alexandria University" disabled><option>Alexandria University</option></select></label>
-      <label className="field-label">Faculty<select><option>FCDS</option><option>Engineering</option><option>Medicine</option></select></label>
+      <label className="field-label">Faculty<select value={faculty.id} onChange={(event) => setFacultyId(event.target.value)}>{faculties.map((item) => <option key={item.id} value={item.id}>{item.name}{item.id === "fcds" ? " (FCDS)" : ""}</option>)}</select></label>
       <fieldset><legend className="field-title">Accommodation policy</legend><div className="choice-grid">
         {(["", "Male", "Female"] as const).map((value) => <button key={value || "Any"} className={filters.policy === value ? "selected" : ""} onClick={() => setFilters({ ...filters, policy: value })}>{value || "Any"}</button>)}
       </div></fieldset>
       <label className="field-label">Students<select value={filters.capacity} onChange={(event) => setFilters({ ...filters, capacity: Number(event.target.value) })}>{[1, 2, 3, 4].map((value) => <option key={value} value={value}>{value} student{value > 1 ? "s" : ""}</option>)}</select></label>
       <label className="field-label">Maximum budget <strong>{formatEgp(filters.budget)} / {filters.category === "Flex" ? "night" : "month"}</strong><input type="range" min={filters.category === "Flex" ? 100 : 1000} max={budgetMax} step={filters.category === "Flex" ? 10 : 100} value={filters.budget} onChange={(event) => setFilters({ ...filters, budget: Number(event.target.value) })} /></label>
-      <label className="field-label">Maximum distance <strong>{filters.distance} km</strong><input type="range" min="0.5" max="3" step="0.1" value={filters.distance} onChange={(event) => setFilters({ ...filters, distance: Number(event.target.value) })} /></label>
+      <label className="field-label">Maximum distance from {faculty.short} <strong>{filters.distance >= 10 ? "Any distance" : `${filters.distance} km`}</strong><input type="range" min="0.5" max="10" step="0.5" value={filters.distance} onChange={(event) => setFilters({ ...filters, distance: Number(event.target.value) })} /></label>
       <label className="field-label">Essential amenity<select value={filters.amenity} onChange={(event) => setFilters({ ...filters, amenity: event.target.value })}><option value="">Any amenity</option><option>Wi-Fi</option><option>Study desk</option><option>Shared kitchen</option></select></label>
     </div>
   );
@@ -258,6 +267,8 @@ function CompareTray({
 
 function ExplorePage({
   navigate,
+  faculty,
+  setFacultyId,
   filters,
   setFilters,
   compareIds,
@@ -267,6 +278,8 @@ function ExplorePage({
   toggleFavorite,
 }: {
   navigate: Navigate;
+  faculty: Faculty;
+  setFacultyId: (id: string) => void;
   filters: Filters;
   setFilters: (filters: Filters) => void;
   compareIds: string[];
@@ -278,15 +291,17 @@ function ExplorePage({
   const [drawer, setDrawer] = useState(false);
   const reset = () => setFilters({ ...defaultFilters, category: filters.category, budget: filters.category === "Flex" ? 500 : 5500 });
   const results = useMemo(() => properties
-    .filter((property) =>
+    .map((property) => ({ property, km: distanceKm(property, faculty) }))
+    .filter(({ property, km }) =>
       property.category === filters.category &&
       (!filters.policy || property.policy === filters.policy) &&
       property.capacity >= filters.capacity &&
       property.rate <= filters.budget &&
-      property.distance <= filters.distance &&
+      km <= filters.distance &&
       (!filters.amenity || property.amenities.some((item) => item.toLowerCase().includes(filters.amenity.toLowerCase())))
     )
-    .sort((a, b) => filters.sort === "price" ? a.rate - b.rate : a.distance - b.distance), [filters]);
+    .sort((a, b) => filters.sort === "price" ? a.property.rate - b.property.rate : a.km - b.km)
+    .map(({ property }) => property), [filters, faculty]);
   const selected = compareIds.map((id) => getProperty(id)).filter(Boolean) as Property[];
 
   return (
@@ -294,24 +309,24 @@ function ExplorePage({
       <main className="product-container pb-32 pt-10 md:pt-14">
         <div className="mb-3 text-sm text-[var(--color-text-secondary)]"><Link to="/" navigate={navigate}>Home</Link> / Explore housing</div>
         <div className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-          <div><p className="eyebrow mb-3">Affordable stays around Alexandria University</p><h1 className="page-title">Find your space.</h1><p className="mt-3 max-w-2xl text-[var(--color-text-secondary)]">Compare practical accommodation using transparent prices, policies, and sample distances to FCDS.</p></div>
+          <div><p className="eyebrow mb-3">Affordable stays around Alexandria University</p><h1 className="page-title">Find your space.</h1><p className="mt-3 max-w-2xl text-[var(--color-text-secondary)]">Compare practical accommodation using transparent prices, policies, and estimated straight-line distances to {faculty.name}. Distances use illustrative coordinates and are not verified navigation data.</p></div>
           <div className="segmented">
             {(["Flex", "Residence"] as const).map((category) => <button key={category} className={filters.category === category ? "active" : ""} onClick={() => setFilters({ ...defaultFilters, category, budget: category === "Flex" ? 500 : 5500 })}>{category === "Flex" ? "Flex stays" : "Residence"}</button>)}
           </div>
         </div>
         <div className="mt-8 flex items-center justify-between gap-3 border-y border-[var(--color-border)] py-4">
           <p className="text-sm"><strong>{results.length}</strong> matching {results.length === 1 ? "stay" : "stays"}</p>
-          <div className="flex gap-2"><button className="outline-button md:hidden" onClick={() => setDrawer(true)}>Filters</button><label className="compact-select"><span>Sort by</span><select value={filters.sort} onChange={(event) => setFilters({ ...filters, sort: event.target.value as Filters["sort"] })}><option value="distance">Nearest faculty</option><option value="price">Lowest price</option></select></label></div>
+          <div className="flex gap-2"><button className="outline-button md:hidden" onClick={() => setDrawer(true)}>Filters</button><label className="compact-select"><span>Sort by</span><select value={filters.sort} onChange={(event) => setFilters({ ...filters, sort: event.target.value as Filters["sort"] })}><option value="distance">Nearest to faculty</option><option value="price">Lowest price</option></select></label></div>
         </div>
         <div className="mt-7 grid gap-8 md:grid-cols-[240px_1fr] lg:grid-cols-[270px_1fr]">
-          <aside className="hidden md:block"><FiltersPanel filters={filters} setFilters={setFilters} reset={reset} /></aside>
+          <aside className="hidden md:block"><FiltersPanel filters={filters} setFilters={setFilters} reset={reset} faculty={faculty} setFacultyId={setFacultyId} /></aside>
           <section>
             {(filters.policy || filters.capacity > 1 || filters.amenity) && <div className="mb-5 flex flex-wrap gap-2">{filters.policy && <span className="filter-chip">{filters.policy} policy</span>}{filters.capacity > 1 && <span className="filter-chip">Capacity {filters.capacity}+</span>}{filters.amenity && <span className="filter-chip">{filters.amenity}</span>}</div>}
-            {results.length ? <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">{results.map((property) => <PropertyCard key={property.id} property={property} navigate={navigate} selected={compareIds.includes(property.id)} favorite={favoriteIds.includes(property.id)} onCompare={() => toggleCompare(property)} onFavorite={() => toggleFavorite(property.id)} />)}</div> : <div className="empty-state"><div className="service-icon mx-auto mb-5"><PIcon name="search" /></div><h2>Let's find another way.</h2><p>No stays match all your preferences. Try a wider distance or a different budget.</p><button className="primary-button mx-auto mt-6 min-h-12" onClick={reset}>Reset filters</button></div>}
+            {results.length ? <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">{results.map((property) => <PropertyCard key={property.id} property={property} faculty={faculty} navigate={navigate} selected={compareIds.includes(property.id)} favorite={favoriteIds.includes(property.id)} onCompare={() => toggleCompare(property)} onFavorite={() => toggleFavorite(property.id)} />)}</div> : <div className="empty-state"><div className="service-icon mx-auto mb-5"><PIcon name="search" /></div><h2>Let's find another way.</h2><p>No stays match all your preferences. Try a wider distance or a different budget.</p><button className="primary-button mx-auto mt-6 min-h-12" onClick={reset}>Reset filters</button></div>}
           </section>
         </div>
       </main>
-      {drawer && <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Housing filters"><div className="filter-drawer"><button className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close filters"><PIcon name="x" /></button><FiltersPanel filters={filters} setFilters={setFilters} reset={reset} /><button className="primary-button mt-5 min-h-12 w-full justify-center" onClick={() => setDrawer(false)}>Show {results.length} stays</button></div></div>}
+      {drawer && <div className="drawer-backdrop" role="dialog" aria-modal="true" aria-label="Housing filters"><div className="filter-drawer"><button className="drawer-close" onClick={() => setDrawer(false)} aria-label="Close filters"><PIcon name="x" /></button><FiltersPanel filters={filters} setFilters={setFilters} reset={reset} faculty={faculty} setFacultyId={setFacultyId} /><button className="primary-button mt-5 min-h-12 w-full justify-center" onClick={() => setDrawer(false)}>Show {results.length} stays</button></div></div>}
       <CompareTray selected={selected} remove={(id) => toggleCompare(getProperty(id)!)} clear={clearCompare} navigate={navigate} />
     </>
   );
@@ -319,11 +334,13 @@ function ExplorePage({
 
 function ComparePage({
   navigate,
+  faculty,
   compareIds,
   remove,
   clear,
 }: {
   navigate: Navigate;
+  faculty: Faculty;
   compareIds: string[];
   remove: (id: string) => void;
   clear: () => void;
@@ -332,10 +349,10 @@ function ComparePage({
   const [priority, setPriority] = useState("price");
   const selected = compareIds.map((id) => getProperty(id)).filter(Boolean) as Property[];
   const minRate = Math.min(...selected.map((item) => item.rate));
-  const minDistance = Math.min(...selected.map((item) => item.distance));
+  const minDistance = Math.min(...selected.map((item) => distanceKm(item, faculty)));
   const rows: { label: string; render: (property: Property) => React.ReactNode; diff?: boolean }[] = [
     { label: "Price per booking unit", render: (property) => <span className={property.rate === minRate ? "comparison-best" : ""}>{formatEgp(property.rate)} / {property.rateUnit} per {property.bookingUnit}{property.rate === minRate && <small>Lower comparable price</small>}</span>, diff: true },
-    { label: "Distance to FCDS", render: (property) => <span className={property.distance === minDistance ? "comparison-best" : ""}>{property.distance} km{property.distance === minDistance && <small>Nearest</small>}</span>, diff: true },
+    { label: `Est. distance to ${faculty.short}`, render: (property) => <span className={distanceKm(property, faculty) === minDistance ? "comparison-best" : ""}>≈ {formatKm(distanceKm(property, faculty))}{distanceKm(property, faculty) === minDistance && <small>Nearest</small>}</span>, diff: true },
     { label: "Capacity", render: (property) => `${property.capacity} student${property.capacity > 1 ? "s" : ""}`, diff: true },
     { label: "Accommodation type", render: (property) => property.bookingUnit, diff: true },
     { label: "Policy", render: (property) => `${property.policy} students`, diff: true },
@@ -352,7 +369,7 @@ function ComparePage({
   return (
     <main className="product-container py-10 md:py-14">
       <button className="back-link" onClick={() => navigate("/explore")}><PIcon name="back" size={18} />Back to results</button>
-      <div className="mt-5 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><p className="eyebrow mb-3">Decision support</p><h1 className="page-title">Compare your options.</h1><p className="mt-3 text-[var(--color-text-secondary)]">All selected stays use the same {selected[0].rateUnit}ly category. Lower price and nearest distance are highlighted separately.</p></div><button className="text-button self-start" onClick={clear}>Clear comparison</button></div>
+      <div className="mt-5 flex flex-col justify-between gap-5 md:flex-row md:items-end"><div><p className="eyebrow mb-3">Decision support</p><h1 className="page-title">Compare your options.</h1><p className="mt-3 text-[var(--color-text-secondary)]">All selected stays use the same {selected[0].rateUnit}ly category. Lower price and nearest distance to {faculty.name} (straight-line estimate) are highlighted separately.</p></div><button className="text-button self-start" onClick={clear}>Clear comparison</button></div>
       <div className="compare-controls"><label><input type="checkbox" checked={differences} onChange={(event) => setDifferences(event.target.checked)} /> Highlight differences</label><label>Priority <select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="price">Price</option><option value="distance">Distance</option><option value="study">Study suitability</option></select></label><p>Priority changes emphasis only; it does not create a hidden score.</p></div>
       <div className="comparison-scroll">
         <table className={`comparison-table priority-${priority}`}>
@@ -401,6 +418,7 @@ function BookingPanel({
 
 function PropertyPage({
   id,
+  faculty,
   navigate,
   draft,
   setDraft,
@@ -408,6 +426,7 @@ function PropertyPage({
   toggleCompare,
 }: {
   id: string;
+  faculty: Faculty;
   navigate: Navigate;
   draft: ReservationDraft;
   setDraft: (draft: ReservationDraft) => void;
@@ -425,7 +444,7 @@ function PropertyPage({
   return (
     <main className="product-container py-8 md:py-12">
       <button className="back-link" onClick={() => navigate("/explore")}><PIcon name="back" size={18} />Back to results</button>
-      <div className="mt-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><div className="mb-3 flex flex-wrap gap-2"><span className="property-tag static">{property.category} stay</span><Status property={property} /></div><h1 className="page-title !text-[34px] md:!text-[44px]">{property.name}</h1><p className="mt-2 flex items-center gap-2 text-[var(--color-text-secondary)]"><PIcon name="map" size={18} />{property.area}, Alexandria · {property.distance} km sample distance to FCDS</p></div><button className={`compare-button self-start ${selected ? "selected" : ""}`} onClick={() => toggleCompare(property)}><PIcon name={selected ? "check" : "compare"} size={18} />{selected ? "Added to compare" : "Add to compare"}</button></div>
+      <div className="mt-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><div className="mb-3 flex flex-wrap gap-2"><span className="property-tag static">{property.category} stay</span><Status property={property} /></div><h1 className="page-title !text-[34px] md:!text-[44px]">{property.name}</h1><p className="mt-2 flex items-center gap-2 text-[var(--color-text-secondary)]"><PIcon name="map" size={18} />{property.area}, Alexandria · ≈ {formatKm(distanceKm(property, faculty))} straight-line estimate to {faculty.short}</p></div><button className={`compare-button self-start ${selected ? "selected" : ""}`} onClick={() => toggleCompare(property)}><PIcon name={selected ? "check" : "compare"} size={18} />{selected ? "Added to compare" : "Add to compare"}</button></div>
       <div className="gallery-grid mt-8">{property.images.map((photo, index) => <button key={photo.src} onClick={() => setImage(index)} aria-label={`Open property photo ${index + 1}`}><img {...imgProps(photo, index === 0 ? "(min-width:1024px) 60vw, 100vw" : "(min-width:1024px) 30vw, 50vw", index === 0)} alt={`Illustrative view ${index + 1} of ${property.name}`} /></button>)}</div>
       <p className="mt-3 text-xs text-[var(--color-text-secondary)]">Illustrative photography for this fictional academic dataset. Images do not represent a verified address.</p>
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_380px]">
@@ -457,24 +476,26 @@ type Details = {
 
 function ReservationPage({
   id,
+  faculty,
   navigate,
   draft,
   setDraft,
   onSubmit,
 }: {
   id: string;
+  faculty: Faculty;
   navigate: Navigate;
   draft: ReservationDraft;
   setDraft: (draft: ReservationDraft) => void;
   onSubmit: (receipt: RequestReceipt) => void;
 }) {
   const property = getProperty(id);
-  const [details, setDetails] = useState<Details>({ name: "", email: "", phone: "", university: "Alexandria University", faculty: "FCDS", eligibility: "", notes: "", acknowledge: false });
+  const [details, setDetails] = useState<Details>({ name: "", email: "", phone: "", university: "Alexandria University", faculty: faculty.short, eligibility: "", notes: "", acknowledge: false });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
   if (!property) return <NotFound navigate={navigate} />;
   const pricing = calculateStay(property, draft.start, draft.end, draft.months, draft.guests);
-  const fillDemo = () => setDetails({ name: "Demo Student", email: "student@example.com", phone: "01000000000", university: "Alexandria University", faculty: "FCDS", eligibility: property.policy, notes: "Fictional demonstration request.", acknowledge: false });
+  const fillDemo = () => setDetails({ name: "Demo Student", email: "student@example.com", phone: "01000000000", university: "Alexandria University", faculty: faculty.short, eligibility: property.policy, notes: "Fictional demonstration request.", acknowledge: false });
   const submit = () => {
     const next: Record<string, string> = {};
     if (!details.name.trim()) next.name = "Enter a name for this demonstration.";
@@ -507,13 +528,13 @@ function ReservationPage({
             <label className="field-label">Email<input name="email" type="email" value={details.email} onChange={(event) => setDetails({ ...details, email: event.target.value })} />{errors.email && <span className="form-error">{errors.email}</span>}</label>
             <label className="field-label">Phone<input name="phone" inputMode="tel" value={details.phone} onChange={(event) => setDetails({ ...details, phone: event.target.value })} />{errors.phone && <span className="form-error">{errors.phone}</span>}</label>
             <label className="field-label">University<select value={details.university} onChange={(event) => setDetails({ ...details, university: event.target.value })}><option>Alexandria University</option></select></label>
-            <label className="field-label">Faculty<select value={details.faculty} onChange={(event) => setDetails({ ...details, faculty: event.target.value })}><option>FCDS</option><option>Engineering</option><option>Medicine</option></select></label>
+            <label className="field-label">Faculty<select value={details.faculty} onChange={(event) => setDetails({ ...details, faculty: event.target.value })}>{faculties.map((item) => <option key={item.id} value={item.short}>{item.name}</option>)}</select></label>
             <label className="field-label">Accommodation eligibility<select name="eligibility" value={details.eligibility} onChange={(event) => setDetails({ ...details, eligibility: event.target.value as Details["eligibility"] })}><option value="">Select policy</option><option value="Male">Male student</option><option value="Female">Female student</option></select>{errors.eligibility && <span className="form-error">{errors.eligibility}</span>}</label>
             <label className="field-label md:col-span-2">Notes (optional)<textarea rows={4} value={details.notes} onChange={(event) => setDetails({ ...details, notes: event.target.value })} /></label>
           </div></section>
           <section className="form-section"><span className="section-number">03</span><div><h2>Review your stay</h2><p>Your request will be sent for approval. It is not a confirmed booking.</p></div><label className="acknowledgment mt-6"><input name="acknowledge" type="checkbox" checked={details.acknowledge} onChange={(event) => setDetails({ ...details, acknowledge: event.target.checked })} /><span>I understand this is a fictional request pending approval, and all guests must meet the {property.policy.toLowerCase()} accommodation policy.</span></label>{errors.acknowledge && <p className="form-error">{errors.acknowledge}</p>}<button className="primary-button mt-6 min-h-12 w-full justify-center disabled:opacity-60" disabled={submitting} onClick={submit}>{submitting ? "Submitting request…" : "Request reservation"}</button></section>
         </div>
-        <aside><div className="reservation-summary"><img {...imgProps(property.images[0], "380px", true)} alt="" /><div className="p-5"><p className="eyebrow">{property.category} stay</p><h2 className="mt-2 font-heading text-xl font-bold">{property.name}</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{property.area} · {property.distance} km to FCDS</p><div className="price-lines mt-5"><p><span>{property.category === "Flex" ? `${formatDate(draft.start)} – ${formatDate(draft.end)}` : `${formatDate(draft.start)} · ${draft.months} month${draft.months > 1 ? "s" : ""}`}</span></p><p><span>{draft.guests} student{draft.guests > 1 ? "s" : ""}</span></p><p><span>{formatEgp(property.rate)} × {pricing.duration} {property.rateUnit}{pricing.duration !== 1 ? "s" : ""}</span><strong>{formatEgp(pricing.subtotal)}</strong></p><p><span>{property.feeLabel}</span><strong>{formatEgp(pricing.fee)}</strong></p><p className="total"><span>Estimated total</span><strong>{formatEgp(pricing.total)}</strong></p>{draft.guests > 1 && <p><span>Per student</span><strong>{formatEgp(pricing.perStudent)}</strong></p>}</div><p className="summary-note">No payment required at this stage.</p></div></div></aside>
+        <aside><div className="reservation-summary"><img {...imgProps(property.images[0], "380px", true)} alt="" /><div className="p-5"><p className="eyebrow">{property.category} stay</p><h2 className="mt-2 font-heading text-xl font-bold">{property.name}</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{property.area} · ≈ {formatKm(distanceKm(property, faculty))} to {faculty.short}</p><div className="price-lines mt-5"><p><span>{property.category === "Flex" ? `${formatDate(draft.start)} – ${formatDate(draft.end)}` : `${formatDate(draft.start)} · ${draft.months} month${draft.months > 1 ? "s" : ""}`}</span></p><p><span>{draft.guests} student{draft.guests > 1 ? "s" : ""}</span></p><p><span>{formatEgp(property.rate)} × {pricing.duration} {property.rateUnit}{pricing.duration !== 1 ? "s" : ""}</span><strong>{formatEgp(pricing.subtotal)}</strong></p><p><span>{property.feeLabel}</span><strong>{formatEgp(pricing.fee)}</strong></p><p className="total"><span>Estimated total</span><strong>{formatEgp(pricing.total)}</strong></p>{draft.guests > 1 && <p><span>Per student</span><strong>{formatEgp(pricing.perStudent)}</strong></p>}</div><p className="summary-note">No payment required at this stage.</p></div></div></aside>
       </div>
     </main>
   );
@@ -533,9 +554,10 @@ function NotFound({ navigate }: { navigate: Navigate }) {
   return <main className="product-container py-20"><div className="empty-state"><h1>We couldn't find that page.</h1><p>Return to housing and choose one of the available demonstration listings.</p><Link to="/explore" navigate={navigate} className="primary-button mx-auto mt-6 min-h-12">Explore housing</Link></div></main>;
 }
 
-export default function ProductApp({ path, navigate, dark, setDark }: ProductAppProps) {
+export default function ProductApp({ path, navigate, dark, setDark, facultyId, setFacultyId }: ProductAppProps) {
+  const faculty = getFaculty(facultyId);
   const [filters, setFiltersState] = useState<Filters>(() => {
-    try { return { ...defaultFilters, ...JSON.parse(localStorage.getItem("shp-filters") || "{}") }; } catch { return defaultFilters; }
+    try { return { ...defaultFilters, ...JSON.parse(localStorage.getItem("shp-filters-v2") || "{}") }; } catch { return defaultFilters; }
   });
   const [compareIds, setCompareIds] = useState<string[]>(() => {
     try { return JSON.parse(localStorage.getItem("shp-compare") || "[]"); } catch { return []; }
@@ -554,7 +576,7 @@ export default function ProductApp({ path, navigate, dark, setDark }: ProductApp
     setFiltersState(next);
   };
 
-  useEffect(() => { localStorage.setItem("shp-filters", JSON.stringify(filters)); }, [filters]);
+  useEffect(() => { localStorage.setItem("shp-filters-v2", JSON.stringify(filters)); }, [filters]);
   useEffect(() => { localStorage.setItem("shp-compare", JSON.stringify(compareIds)); }, [compareIds]);
   useEffect(() => {
     if (path !== previousPath.current) window.scrollTo(0, 0);
@@ -584,11 +606,11 @@ export default function ProductApp({ path, navigate, dark, setDark }: ProductApp
   const reset = () => { setReceipt(null); setCompareIds([]); setFiltersState(defaultFilters); setDraft({ propertyId: "flex-01", start: localDate(1), end: localDate(3), months: 1, guests: 2 }); navigate("/explore"); };
 
   let page: React.ReactNode;
-  if (path === "/explore") page = <ExplorePage navigate={navigate} filters={filters} setFilters={setFilters} compareIds={compareIds} toggleCompare={toggleCompare} clearCompare={() => setCompareIds([])} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} />;
-  else if (path === "/compare") page = <ComparePage navigate={navigate} compareIds={compareIds} remove={(id) => setCompareIds((current) => current.filter((item) => item !== id))} clear={() => setCompareIds([])} />;
+  if (path === "/explore") page = <ExplorePage navigate={navigate} faculty={faculty} setFacultyId={setFacultyId} filters={filters} setFilters={setFilters} compareIds={compareIds} toggleCompare={toggleCompare} clearCompare={() => setCompareIds([])} favoriteIds={favoriteIds} toggleFavorite={toggleFavorite} />;
+  else if (path === "/compare") page = <ComparePage navigate={navigate} faculty={faculty} compareIds={compareIds} remove={(id) => setCompareIds((current) => current.filter((item) => item !== id))} clear={() => setCompareIds([])} />;
   else if (path === "/reservation/success") page = <SuccessPage navigate={navigate} receipt={receipt} reset={reset} />;
-  else if (path.startsWith("/property/")) page = <PropertyPage id={path.split("/")[2]} navigate={navigate} draft={draft} setDraft={setDraft} selected={compareIds.includes(path.split("/")[2])} toggleCompare={toggleCompare} />;
-  else if (path.startsWith("/reservation/")) page = <ReservationPage id={path.split("/")[2]} navigate={navigate} draft={draft} setDraft={setDraft} onSubmit={submitRequest} />;
+  else if (path.startsWith("/property/")) page = <PropertyPage id={path.split("/")[2]} faculty={faculty} navigate={navigate} draft={draft} setDraft={setDraft} selected={compareIds.includes(path.split("/")[2])} toggleCompare={toggleCompare} />;
+  else if (path.startsWith("/reservation/")) page = <ReservationPage id={path.split("/")[2]} faculty={faculty} navigate={navigate} draft={draft} setDraft={setDraft} onSubmit={submitRequest} />;
   else page = <NotFound navigate={navigate} />;
 
   return <div className="min-h-screen bg-[var(--color-background)] text-[var(--color-text)]"><ProductHeader navigate={navigate} dark={dark} setDark={setDark} />{page}<ProductFooter navigate={navigate} /></div>;
