@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import roomImage from "./assets/student-room.png";
+import hero480 from "./assets/hero/hero-480.webp";
+import hero800 from "./assets/hero/hero-800.webp";
+import hero1200 from "./assets/hero/hero-1200.webp";
+import { getProperty, imgProps } from "./housingData";
 import ProductApp from "./ProductApp";
 
 type IconName =
@@ -56,7 +59,6 @@ const listings = [
     unit: "night",
     type: "Flex stay",
     detail: "2 students · Shared room",
-    crop: "center",
   },
   {
     id: "res-02",
@@ -66,7 +68,6 @@ const listings = [
     unit: "month",
     type: "Residence",
     detail: "1 student · Private room",
-    crop: "left",
   },
   {
     id: "flex-02",
@@ -76,7 +77,6 @@ const listings = [
     unit: "night",
     type: "Flex stay",
     detail: "2 students · Twin beds",
-    crop: "right",
   },
 ];
 
@@ -244,7 +244,7 @@ function App() {
 
           <div className="relative min-h-[440px] lg:col-span-5 lg:min-h-[610px]">
             <div className="hero-shape" aria-hidden="true" />
-            <img className="hero-image" src={roomImage} alt="Bright, practical shared student room with two beds and study desks" />
+            <img className="hero-image" src={hero800} srcSet={`${hero480} 480w, ${hero800} 800w, ${hero1200} 1200w`} sizes="(min-width:1024px) 42vw, 100vw" width={1200} height={800} fetchPriority="high" decoding="async" alt="Bright, practical shared student room with two beds and study desks" />
             <div className="absolute bottom-5 left-0 flex items-center gap-3 rounded-r-xl bg-[#F1C436] px-5 py-4 text-[#182C43] shadow-sm lg:-left-8">
               <span className="grid h-10 w-10 place-items-center rounded-full bg-[#182C43] text-white"><Icon name="bed" /></span>
               <div><p className="text-xs font-semibold uppercase tracking-[.12em]">From</p><p className="font-heading text-xl font-bold">EGP 180 <span className="font-body text-sm font-medium">/ night</span></p></div>
@@ -295,7 +295,7 @@ function App() {
             {visibleListings.map((listing) => (
               <article className="property-card" key={listing.name}>
                 <div className="relative overflow-hidden">
-                  <img src={roomImage} style={{ objectPosition: listing.crop }} alt="" />
+                  <img {...imgProps(getProperty(listing.id)!.images[0], "(min-width:1024px) 30vw, (min-width:768px) 45vw, 100vw")} alt={`Illustrative interior for ${listing.name}`} />
                   <span className="property-tag">{listing.type}</span>
                   <button
                     className={`favorite ${saved.includes(listing.name) ? "saved" : ""}`}

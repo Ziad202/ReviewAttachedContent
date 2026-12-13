@@ -1,7 +1,34 @@
-import commonArea from "./assets/common-area.png";
-import privateRoom from "./assets/private-room.png";
-import originalRoom from "./assets/student-room.png";
-import twinRoom from "./assets/twin-room.png";
+
+export type Photo = { src: string; srcSet: string };
+
+// Optimized local WebP files (480/800/1200px) resolved at build time.
+const photoFiles = import.meta.glob("./assets/properties/*.webp", {
+  eager: true,
+  query: "?url",
+  import: "default",
+}) as Record<string, string>;
+
+const photoUrl = (id: string, letter: string, width: number) =>
+  photoFiles[`./assets/properties/${id}-${letter}-${width}.webp`];
+
+const photosFor = (id: string): Photo[] =>
+  ["a", "b", "c"].map((letter) => ({
+    src: photoUrl(id, letter, 800),
+    srcSet: [480, 800, 1200]
+      .map((width) => `${photoUrl(id, letter, width)} ${width}w`)
+      .join(", "),
+  }));
+
+// Shared attributes: responsive sources, reserved dimensions, deferred loading.
+export const imgProps = (photo: Photo, sizes: string, eager = false) => ({
+  src: photo.src,
+  srcSet: photo.srcSet,
+  sizes,
+  width: 1200,
+  height: 800,
+  decoding: "async" as const,
+  loading: eager ? ("eager" as const) : ("lazy" as const),
+});
 
 export type StayCategory = "Flex" | "Residence";
 export type Policy = "Male" | "Female";
@@ -22,7 +49,7 @@ export type Property = {
   available: boolean;
   fee: number;
   feeLabel: string;
-  images: string[];
+  images: Photo[];
   description: string;
   beds: string;
   kitchen: string;
@@ -32,13 +59,12 @@ export type Property = {
 };
 
 const common = {
-  images: [originalRoom, twinRoom, commonArea],
   kitchen: "Shared kitchen with basic appliances",
   bathroom: "Shared tiled bathroom",
   privacy: "Private, independently bookable unit",
 };
 
-export const properties: Property[] = [
+const rawProperties: Omit<Property, "images">[] = [
   {
     ...common,
     id: "flex-01",
@@ -76,7 +102,6 @@ export const properties: Property[] = [
     available: true,
     fee: 0,
     feeLabel: "No additional fees",
-    images: [twinRoom, commonArea, originalRoom],
     description:
       "A comfortable twin room with a desk for each student and quick access to FCDS. Best suited to project partners sharing one room.",
     beds: "2 single beds",
@@ -98,7 +123,6 @@ export const properties: Property[] = [
     available: true,
     fee: 35,
     feeLabel: "Sample cleaning fee",
-    images: [originalRoom, commonArea, twinRoom],
     description:
       "A calm two-student room arranged for focused study, with reliable Wi-Fi and clearly observed quiet hours.",
     beds: "2 single beds",
@@ -120,7 +144,6 @@ export const properties: Property[] = [
     available: true,
     fee: 20,
     feeLabel: "Sample linen fee",
-    images: [privateRoom, commonArea, twinRoom],
     description:
       "A straightforward single bed in a shared student room, with a personal locker and access to the apartment kitchen.",
     beds: "1 single bed in a shared room",
@@ -143,7 +166,6 @@ export const properties: Property[] = [
     available: true,
     fee: 0,
     feeLabel: "No additional fees",
-    images: [privateRoom, commonArea, originalRoom],
     description:
       "A modest private room for a short, quiet stay, with a practical desk and wardrobe near Shatby faculties.",
     beds: "1 single bed",
@@ -165,7 +187,6 @@ export const properties: Property[] = [
     available: true,
     fee: 60,
     feeLabel: "Sample cleaning fee",
-    images: [commonArea, twinRoom, privateRoom],
     description:
       "A compact apartment for small student teams, with a shared worktable and enough room for a focused project stay.",
     beds: "4 single beds across 2 rooms",
@@ -190,7 +211,6 @@ export const properties: Property[] = [
     available: true,
     fee: 0,
     feeLabel: "No additional fees",
-    images: [twinRoom, commonArea, originalRoom],
     description:
       "A simple shared room for a stable semester stay, with storage for each student and access to shared facilities.",
     beds: "2 single beds",
@@ -212,7 +232,6 @@ export const properties: Property[] = [
     available: true,
     fee: 100,
     feeLabel: "Sample monthly services fee",
-    images: [privateRoom, commonArea, originalRoom],
     description:
       "A private student room with a sunny desk area, suitable for a focused semester close to Shatby campus.",
     beds: "1 single bed",
@@ -234,7 +253,6 @@ export const properties: Property[] = [
     available: false,
     fee: 150,
     feeLabel: "Sample monthly services fee",
-    images: [commonArea, originalRoom, twinRoom],
     description:
       "A practical three-student apartment with a shared living and study area. Currently unavailable for new requests.",
     beds: "3 single beds across 2 rooms",
@@ -259,13 +277,17 @@ export const properties: Property[] = [
     available: true,
     fee: 0,
     feeLabel: "No additional fees",
-    images: [twinRoom, privateRoom, commonArea],
     description:
       "An affordable shared room with a practical study setup for two women students staying for a semester.",
     beds: "2 single beds",
     rules: ["Women students only", "Minimum 1 month", "Quiet hours after 11 PM"],
   },
 ];
+
+export const properties: Property[] = rawProperties.map((property) => ({
+  ...property,
+  images: photosFor(property.id),
+}));
 
 export const formatEgp = (value: number) =>
   `EGP ${new Intl.NumberFormat("en-EG").format(value)}`;

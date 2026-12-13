@@ -3,6 +3,7 @@ import {
   calculateStay,
   formatEgp,
   getProperty,
+  imgProps,
   properties,
   type Policy,
   type Property,
@@ -180,7 +181,7 @@ function PropertyCard({
   return (
     <article className="catalogue-card">
       <div className="relative">
-        <img src={property.images[0]} alt={`Illustrative interior for ${property.name}`} />
+        <img {...imgProps(property.images[0], "(min-width:1280px) 28vw, (min-width:768px) 40vw, 100vw")} alt={`Illustrative interior for ${property.name}`} />
         <span className="property-tag">{property.category} stay</span>
         <button className={`favorite ${favorite ? "saved" : ""}`} onClick={onFavorite} aria-pressed={favorite} aria-label={`${favorite ? "Remove" : "Save"} ${property.name}`}><PIcon name="heart" size={18} /></button>
       </div>
@@ -247,7 +248,7 @@ function CompareTray({
     <aside className="compare-tray" aria-label="Selected properties for comparison">
       <div className="product-container flex flex-col gap-3 py-3 lg:flex-row lg:items-center">
         <div className="flex min-w-0 flex-1 gap-2 overflow-x-auto">
-          {selected.map((property) => <div className="tray-item" key={property.id}><img src={property.images[0]} alt="" /><span>{property.name}</span><button onClick={() => remove(property.id)} aria-label={`Remove ${property.name}`}><PIcon name="x" size={15} /></button></div>)}
+          {selected.map((property) => <div className="tray-item" key={property.id}><img {...imgProps(property.images[0], "48px")} alt="" /><span>{property.name}</span><button onClick={() => remove(property.id)} aria-label={`Remove ${property.name}`}><PIcon name="x" size={15} /></button></div>)}
         </div>
         <div className="flex items-center justify-between gap-3 lg:justify-end"><button className="text-button" onClick={clear}>Clear all</button><button className="primary-button min-h-11 justify-center disabled:opacity-50" disabled={selected.length < 2} onClick={() => navigate("/compare")}>Compare selected ({selected.length})</button></div>
       </div>
@@ -355,7 +356,7 @@ function ComparePage({
       <div className="compare-controls"><label><input type="checkbox" checked={differences} onChange={(event) => setDifferences(event.target.checked)} /> Highlight differences</label><label>Priority <select value={priority} onChange={(event) => setPriority(event.target.value)}><option value="price">Price</option><option value="distance">Distance</option><option value="study">Study suitability</option></select></label><p>Priority changes emphasis only; it does not create a hidden score.</p></div>
       <div className="comparison-scroll">
         <table className={`comparison-table priority-${priority}`}>
-          <thead><tr><th>Compare</th>{selected.map((property) => <th key={property.id}><img src={property.images[0]} alt="" /><button className="remove-compare" onClick={() => remove(property.id)}><PIcon name="x" size={15} />Remove</button><h2>{property.name}</h2><p>{property.area} · {property.category}</p></th>)}</tr></thead>
+          <thead><tr><th>Compare</th>{selected.map((property) => <th key={property.id}><img {...imgProps(property.images[0], "260px")} alt="" /><button className="remove-compare" onClick={() => remove(property.id)}><PIcon name="x" size={15} />Remove</button><h2>{property.name}</h2><p>{property.area} · {property.category}</p></th>)}</tr></thead>
           <tbody>{rows.map((row) => <tr className={differences && row.diff ? "different" : ""} key={row.label}><th>{row.label}</th>{selected.map((property) => <td key={property.id}>{row.render(property)}</td>)}</tr>)}</tbody>
           <tfoot><tr><th>Next step</th>{selected.map((property) => <td key={property.id}><Link to={`/property/${property.id}`} navigate={navigate} className="primary-button min-h-11 justify-center">Choose this stay</Link></td>)}</tr></tfoot>
         </table>
@@ -425,7 +426,7 @@ function PropertyPage({
     <main className="product-container py-8 md:py-12">
       <button className="back-link" onClick={() => navigate("/explore")}><PIcon name="back" size={18} />Back to results</button>
       <div className="mt-6 flex flex-col justify-between gap-4 md:flex-row md:items-end"><div><div className="mb-3 flex flex-wrap gap-2"><span className="property-tag static">{property.category} stay</span><Status property={property} /></div><h1 className="page-title !text-[34px] md:!text-[44px]">{property.name}</h1><p className="mt-2 flex items-center gap-2 text-[var(--color-text-secondary)]"><PIcon name="map" size={18} />{property.area}, Alexandria · {property.distance} km sample distance to FCDS</p></div><button className={`compare-button self-start ${selected ? "selected" : ""}`} onClick={() => toggleCompare(property)}><PIcon name={selected ? "check" : "compare"} size={18} />{selected ? "Added to compare" : "Add to compare"}</button></div>
-      <div className="gallery-grid mt-8">{property.images.map((src, index) => <button key={src} onClick={() => setImage(index)} aria-label={`Open property photo ${index + 1}`}><img src={src} alt={`Illustrative view ${index + 1} of ${property.name}`} /></button>)}</div>
+      <div className="gallery-grid mt-8">{property.images.map((photo, index) => <button key={photo.src} onClick={() => setImage(index)} aria-label={`Open property photo ${index + 1}`}><img {...imgProps(photo, index === 0 ? "(min-width:1024px) 60vw, 100vw" : "(min-width:1024px) 30vw, 50vw", index === 0)} alt={`Illustrative view ${index + 1} of ${property.name}`} /></button>)}</div>
       <p className="mt-3 text-xs text-[var(--color-text-secondary)]">Illustrative photography for this fictional academic dataset. Images do not represent a verified address.</p>
       <div className="mt-10 grid gap-10 lg:grid-cols-[1fr_380px]">
         <div>
@@ -438,7 +439,7 @@ function PropertyPage({
         <aside className="hidden lg:block"><BookingPanel property={property} draft={draft} setDraft={setDraft} navigate={navigate} /></aside>
       </div>
       <div className="mobile-booking lg:hidden"><BookingPanel property={property} draft={draft} setDraft={setDraft} navigate={navigate} compact /></div>
-      {image !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Property photo gallery"><button className="lightbox-close" onClick={() => setImage(null)} aria-label="Close gallery"><PIcon name="x" /></button><button className="lightbox-nav prev" onClick={() => setImage((image - 1 + property.images.length) % property.images.length)} aria-label="Previous photo">‹</button><img src={property.images[image]} alt={`Large view ${image + 1} of ${property.name}`} /><button className="lightbox-nav next" onClick={() => setImage((image + 1) % property.images.length)} aria-label="Next photo">›</button><p>{image + 1} / {property.images.length}</p></div>}
+      {image !== null && <div className="lightbox" role="dialog" aria-modal="true" aria-label="Property photo gallery"><button className="lightbox-close" onClick={() => setImage(null)} aria-label="Close gallery"><PIcon name="x" /></button><button className="lightbox-nav prev" onClick={() => setImage((image - 1 + property.images.length) % property.images.length)} aria-label="Previous photo">‹</button><img {...imgProps(property.images[image], "86vw", true)} alt={`Large view ${image + 1} of ${property.name}`} /><button className="lightbox-nav next" onClick={() => setImage((image + 1) % property.images.length)} aria-label="Next photo">›</button><p>{image + 1} / {property.images.length}</p></div>}
     </main>
   );
 }
@@ -512,7 +513,7 @@ function ReservationPage({
           </div></section>
           <section className="form-section"><span className="section-number">03</span><div><h2>Review your stay</h2><p>Your request will be sent for approval. It is not a confirmed booking.</p></div><label className="acknowledgment mt-6"><input name="acknowledge" type="checkbox" checked={details.acknowledge} onChange={(event) => setDetails({ ...details, acknowledge: event.target.checked })} /><span>I understand this is a fictional request pending approval, and all guests must meet the {property.policy.toLowerCase()} accommodation policy.</span></label>{errors.acknowledge && <p className="form-error">{errors.acknowledge}</p>}<button className="primary-button mt-6 min-h-12 w-full justify-center disabled:opacity-60" disabled={submitting} onClick={submit}>{submitting ? "Submitting request…" : "Request reservation"}</button></section>
         </div>
-        <aside><div className="reservation-summary"><img src={property.images[0]} alt="" /><div className="p-5"><p className="eyebrow">{property.category} stay</p><h2 className="mt-2 font-heading text-xl font-bold">{property.name}</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{property.area} · {property.distance} km to FCDS</p><div className="price-lines mt-5"><p><span>{property.category === "Flex" ? `${formatDate(draft.start)} – ${formatDate(draft.end)}` : `${formatDate(draft.start)} · ${draft.months} month${draft.months > 1 ? "s" : ""}`}</span></p><p><span>{draft.guests} student{draft.guests > 1 ? "s" : ""}</span></p><p><span>{formatEgp(property.rate)} × {pricing.duration} {property.rateUnit}{pricing.duration !== 1 ? "s" : ""}</span><strong>{formatEgp(pricing.subtotal)}</strong></p><p><span>{property.feeLabel}</span><strong>{formatEgp(pricing.fee)}</strong></p><p className="total"><span>Estimated total</span><strong>{formatEgp(pricing.total)}</strong></p>{draft.guests > 1 && <p><span>Per student</span><strong>{formatEgp(pricing.perStudent)}</strong></p>}</div><p className="summary-note">No payment required at this stage.</p></div></div></aside>
+        <aside><div className="reservation-summary"><img {...imgProps(property.images[0], "380px", true)} alt="" /><div className="p-5"><p className="eyebrow">{property.category} stay</p><h2 className="mt-2 font-heading text-xl font-bold">{property.name}</h2><p className="mt-1 text-sm text-[var(--color-text-secondary)]">{property.area} · {property.distance} km to FCDS</p><div className="price-lines mt-5"><p><span>{property.category === "Flex" ? `${formatDate(draft.start)} – ${formatDate(draft.end)}` : `${formatDate(draft.start)} · ${draft.months} month${draft.months > 1 ? "s" : ""}`}</span></p><p><span>{draft.guests} student{draft.guests > 1 ? "s" : ""}</span></p><p><span>{formatEgp(property.rate)} × {pricing.duration} {property.rateUnit}{pricing.duration !== 1 ? "s" : ""}</span><strong>{formatEgp(pricing.subtotal)}</strong></p><p><span>{property.feeLabel}</span><strong>{formatEgp(pricing.fee)}</strong></p><p className="total"><span>Estimated total</span><strong>{formatEgp(pricing.total)}</strong></p>{draft.guests > 1 && <p><span>Per student</span><strong>{formatEgp(pricing.perStudent)}</strong></p>}</div><p className="summary-note">No payment required at this stage.</p></div></div></aside>
       </div>
     </main>
   );
