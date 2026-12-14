@@ -1,1 +1,10 @@
-{}
+{
+  "description": "The app’s purpose and audience aren’t clear from the request because no attached content is available.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
